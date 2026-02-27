@@ -1,0 +1,1137 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trivia Gamificada</title>
+
+  <style>
+    :root{
+      --bg1:#0a0b1e;
+      --bg2:#101a4a;
+      --card: rgba(255,255,255,.08);
+      --card2: rgba(255,255,255,.06);
+      --stroke: rgba(255,255,255,.14);
+      --text:#f3f5ff;
+      --muted:#c6cffc;
+
+      --pink:#ff4fd8;
+      --cyan:#2de2e6;
+      --lime:#a7ff83;
+      --yellow:#ffe66d;
+      --orange:#ff9f1c;
+      --red:#ff3b5c;
+
+      --shadow: 0 24px 70px rgba(0,0,0,.45);
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:
+        radial-gradient(1000px 600px at 15% 20%, rgba(255,79,216,.22), transparent 60%),
+        radial-gradient(900px 580px at 85% 30%, rgba(45,226,230,.18), transparent 55%),
+        radial-gradient(850px 520px at 40% 90%, rgba(167,255,131,.14), transparent 60%),
+        linear-gradient(180deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+
+    /* Burbujas / blobs animados */
+    .bgfx{
+      position:fixed; inset:0;
+      pointer-events:none;
+      opacity:.9;
+      filter: blur(2px);
+    }
+    .blob{
+      position:absolute;
+      width:320px; height:320px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,79,216,.8), rgba(255,79,216,0) 60%);
+      mix-blend-mode: screen;
+      animation: float 10s ease-in-out infinite;
+    }
+    .blob.b2{
+      width:380px; height:380px;
+      left:65%; top:8%;
+      background: radial-gradient(circle at 30% 30%, rgba(45,226,230,.85), rgba(45,226,230,0) 60%);
+      animation-duration: 12s;
+    }
+    .blob.b1{ left:6%; top:12%; }
+    .blob.b3{
+      width:420px; height:420px;
+      left:28%; top:62%;
+      background: radial-gradient(circle at 30% 30%, rgba(167,255,131,.7), rgba(167,255,131,0) 60%);
+      animation-duration: 13.5s;
+    }
+    @keyframes float{
+      0%,100%{ transform: translate(0,0) scale(1); }
+      50%{ transform: translate(18px,-22px) scale(1.05); }
+    }
+
+    .wrap{
+      min-height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:22px;
+    }
+
+    .app{
+      width:min(980px, 100%);
+      border:1px solid var(--stroke);
+      border-radius:22px;
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+
+    /* Borde neón */
+    .app::before{
+      content:"";
+      position:absolute; inset:-2px;
+      background: linear-gradient(90deg, rgba(255,79,216,.55), rgba(45,226,230,.55), rgba(167,255,131,.45));
+      filter: blur(18px);
+      opacity:.45;
+      z-index:-1;
+    }
+
+    header{
+      display:flex;
+      gap:14px;
+      align-items:center;
+      justify-content:space-between;
+      padding:18px 18px;
+      border-bottom:1px solid var(--stroke);
+      background: rgba(0,0,0,.12);
+      backdrop-filter: blur(6px);
+    }
+    .brand{
+      display:flex; align-items:center; gap:12px;
+    }
+    .logo{
+      width:42px; height:42px;
+      border-radius:14px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,79,216,.85), transparent 55%),
+        radial-gradient(circle at 70% 25%, rgba(45,226,230,.8), transparent 60%),
+        radial-gradient(circle at 55% 75%, rgba(167,255,131,.7), transparent 60%),
+        rgba(255,255,255,.06);
+      border:1px solid var(--stroke);
+      box-shadow: 0 10px 25px rgba(0,0,0,.35);
+      position:relative;
+      overflow:hidden;
+    }
+    .logo::after{
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,.25), transparent);
+      transform: translateX(-60%);
+      animation: shine 2.4s ease-in-out infinite;
+    }
+    @keyframes shine{
+      0%,50%{ transform: translateX(-80%); opacity:.0; }
+      60%{ opacity:.55; }
+      100%{ transform: translateX(90%); opacity:.0; }
+    }
+    .brand h1{
+      margin:0;
+      font-size:16px;
+      letter-spacing:.2px;
+      line-height:1.2;
+    }
+    .brand small{
+      display:block;
+      color:var(--muted);
+      margin-top:2px;
+      font-size:12px;
+    }
+
+    .hud{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      justify-content:flex-end;
+    }
+    .pill{
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      border-radius:999px;
+      padding:8px 10px;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      font-size:12px;
+      color:var(--muted);
+      user-select:none;
+    }
+    .pill b{ color:var(--text); font-weight:800; }
+    .dot{
+      width:8px; height:8px;
+      border-radius:999px;
+      background: var(--cyan);
+      box-shadow: 0 0 12px rgba(45,226,230,.55);
+    }
+    .dot.pink{ background: var(--pink); box-shadow: 0 0 12px rgba(255,79,216,.55); }
+    .dot.lime{ background: var(--lime); box-shadow: 0 0 12px rgba(167,255,131,.45); }
+
+    main{
+      padding:18px;
+      display:grid;
+      grid-template-columns: 1.35fr .65fr;
+      gap:14px;
+    }
+    @media(max-width:860px){
+      main{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      border:1px solid var(--stroke);
+      border-radius:18px;
+      background: rgba(0,0,0,.16);
+      padding:16px;
+      backdrop-filter: blur(4px);
+    }
+
+    .screen{ display:none; animation: pop .18s ease-out; }
+    .screen.active{ display:block; }
+    @keyframes pop{
+      from{ opacity:.6; transform: translateY(6px) scale(.995); }
+      to{ opacity:1; transform: translateY(0) scale(1); }
+    }
+
+    .title2{
+      margin:0 0 10px 0;
+      font-size:18px;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+    .sub{
+      color:var(--muted);
+      font-size:13px;
+      margin:0 0 12px 0;
+      line-height:1.45;
+    }
+
+    .row{
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+      margin-top:10px;
+    }
+
+    .label{
+      font-size:12px; color:var(--muted);
+      margin-bottom:6px;
+    }
+
+    input[type="text"]{
+      width:100%;
+      padding:12px 12px;
+      border-radius:14px;
+      border:1px solid var(--stroke);
+      background: rgba(16,26,74,.35);
+      color:var(--text);
+      outline:none;
+      font-size:14px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.02);
+    }
+
+    button{
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.07);
+      color:var(--text);
+      padding:12px 14px;
+      border-radius:14px;
+      cursor:pointer;
+      font-weight:900;
+      letter-spacing:.2px;
+      transition: transform .06s ease, filter .12s ease, background .12s ease;
+    }
+    button:hover{ filter: brightness(1.12); }
+    button:active{ transform: translateY(1px) scale(.995); }
+    button.primary{
+      background: linear-gradient(90deg, rgba(255,79,216,.24), rgba(45,226,230,.20), rgba(167,255,131,.18));
+      box-shadow: 0 14px 28px rgba(0,0,0,.25);
+    }
+    button.secondary{
+      color: var(--muted);
+      background: rgba(255,255,255,.05);
+      font-weight:800;
+    }
+    button.danger{
+      background: rgba(255,59,92,.12);
+      border-color: rgba(255,59,92,.25);
+    }
+    button:disabled{
+      cursor:not-allowed;
+      opacity:.65;
+    }
+
+    /* Pantalla de juego */
+    .qtop{
+      display:flex;
+      gap:12px;
+      justify-content:space-between;
+      align-items:flex-start;
+      margin-bottom:10px;
+    }
+    .qbadge{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      align-items:flex-end;
+      text-align:right;
+    }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      color:var(--muted);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .chip .mini{
+      width:8px; height:8px; border-radius:999px; background:var(--yellow);
+      box-shadow: 0 0 10px rgba(255,230,109,.5);
+    }
+
+    .qtext{
+      margin:0 0 2px 0;
+      font-size:17px;
+      font-weight:950;
+      letter-spacing:.2px;
+      line-height:1.25;
+    }
+    .qmeta{
+      color:var(--muted);
+      font-size:12px;
+    }
+
+    .media{
+      margin-top:10px;
+      border:1px dashed rgba(255,255,255,.20);
+      border-radius:16px;
+      padding:12px;
+      background: rgba(255,255,255,.03);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .media .art{
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .icon{
+      width:44px; height:44px;
+      border-radius:16px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      display:grid;
+      place-items:center;
+      font-size:22px;
+      box-shadow: 0 10px 22px rgba(0,0,0,.25);
+    }
+    .media .caption{
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.35;
+    }
+
+    .progress{
+      height:12px;
+      margin:12px 0 12px 0;
+      border-radius:999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.06);
+      overflow:hidden;
+      position:relative;
+    }
+    .bar{
+      height:100%;
+      width:0%;
+      border-radius:999px;
+      background: linear-gradient(90deg, rgba(255,79,216,.85), rgba(45,226,230,.9), rgba(167,255,131,.85));
+      transition: width .22s ease;
+      box-shadow: 0 0 16px rgba(45,226,230,.25);
+    }
+
+    .answers{
+      display:grid;
+      gap:10px;
+      margin-top:10px;
+    }
+    .ans{
+      width:100%;
+      text-align:left;
+      padding:13px 12px;
+      border-radius:16px;
+      border:1px solid var(--stroke);
+      background: rgba(16,26,74,.30);
+      color:var(--text);
+      cursor:pointer;
+      font-weight:900;
+      letter-spacing:.2px;
+      position:relative;
+      overflow:hidden;
+    }
+    .ans::after{
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,.18), transparent);
+      transform: translateX(-70%);
+      opacity:.0;
+      transition: opacity .15s ease;
+    }
+    .ans:hover::after{
+      opacity:.40;
+      animation: sweep .65s ease-out;
+    }
+    @keyframes sweep{
+      from{ transform: translateX(-80%); }
+      to{ transform: translateX(80%); }
+    }
+    .ans:disabled{
+      cursor:not-allowed;
+      opacity:.92;
+    }
+    .ans.correct{
+      border-color: rgba(167,255,131,.55);
+      background: rgba(167,255,131,.13);
+      box-shadow: 0 0 0 2px rgba(167,255,131,.08);
+    }
+    .ans.wrong{
+      border-color: rgba(255,59,92,.55);
+      background: rgba(255,59,92,.12);
+      box-shadow: 0 0 0 2px rgba(255,59,92,.07);
+    }
+
+    .feedback{
+      margin-left:auto;
+      color: var(--muted);
+      font-size:12px;
+    }
+
+    /* Columna derecha */
+    .box-title{
+      margin:0 0 10px 0;
+      font-size:12px;
+      letter-spacing:.18em;
+      text-transform:uppercase;
+      color:var(--muted);
+    }
+    .leader{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .lb{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 12px;
+      border-radius:16px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.05);
+      font-size:13px;
+    }
+    .lb b{ font-weight:950; }
+    .tag{
+      border:1px solid var(--stroke);
+      background: rgba(0,0,0,.12);
+      color:var(--muted);
+      border-radius:999px;
+      padding:5px 9px;
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .tip{
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.45;
+      margin-top:8px;
+    }
+
+    /* Confeti canvas */
+    #confetti{
+      position:fixed; inset:0;
+      pointer-events:none;
+      z-index:999;
+    }
+
+    /* Toggle sonidos */
+    .toggle{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      border:1px solid var(--stroke);
+      border-radius:999px;
+      background: rgba(255,255,255,.05);
+      font-size:12px;
+      color:var(--muted);
+      user-select:none;
+    }
+    .toggle input{ accent-color: var(--cyan); }
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      background: rgba(255,255,255,.08);
+      border:1px solid var(--stroke);
+      padding:2px 6px;
+      border-radius:8px;
+      color:var(--text);
+      font-size:11px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="bgfx" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+
+  <canvas id="confetti"></canvas>
+
+  <div class="wrap">
+    <div class="app" role="application" aria-label="Trivia gamificada">
+      <header>
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <h1>Trivia Gamificada</h1>
+            <small>Nombre → Preguntas con tiempo → Puntaje por rapidez → Ranking</small>
+          </div>
+        </div>
+
+        <div class="hud">
+          <div class="pill"><span class="dot pink"></span> Jugador: <b id="uiPlayer">—</b></div>
+          <div class="pill"><span class="dot lime"></span> Puntos: <b id="uiScore">0</b></div>
+          <div class="pill"><span class="dot"></span> Tiempo: <b id="uiTime">—</b></div>
+          <label class="toggle" title="Activa/desactiva sonidos">
+            🔊 Sonidos
+            <input id="soundToggle" type="checkbox" checked />
+          </label>
+        </div>
+      </header>
+
+      <main>
+        <!-- IZQUIERDA -->
+        <section class="card">
+          <!-- INICIO -->
+          <div id="screenStart" class="screen active">
+            <h2 class="title2">Inicio del reto</h2>
+            <p class="sub">
+              Escribe tu nombre para comenzar. El juego asigna puntos por respuestas correctas y también por rapidez.
+              Tip rápido: si estás en exposición, abre esta pantalla y dile al grupo “inicien con su nombre”.
+            </p>
+
+            <div class="label">Nombre del participante</div>
+            <input id="nameInput" type="text" placeholder="Ej. Ana López" maxlength="32" />
+
+            <div class="row">
+              <button id="btnStart" class="primary">🚀 Iniciar juego</button>
+              <button id="btnDemo" class="secondary">⚡ Probar rápido</button>
+              <span class="feedback">Atajo: <span class="kbd">Enter</span> para iniciar</span>
+            </div>
+
+            <div class="media" style="margin-top:14px;">
+              <div class="art">
+                <div class="icon" aria-hidden="true">🏆</div>
+                <div class="caption">
+                  <b>Gamificación</b> = retos + progreso + feedback inmediato. <br/>
+                  Aquí se usan: niveles, temporizador, puntos y ranking.
+                </div>
+              </div>
+              <div class="tag">Modo salón</div>
+            </div>
+          </div>
+
+          <!-- JUEGO -->
+          <div id="screenGame" class="screen">
+            <div class="qtop">
+              <div>
+                <p class="qtext" id="qText">—</p>
+                <div class="qmeta">
+                  Pregunta <span id="qIndex">0</span>/<span id="qTotal">0</span> ·
+                  Nivel: <b id="qLevel">—</b>
+                </div>
+              </div>
+
+              <div class="qbadge">
+                <div class="chip"><span class="mini"></span> <span id="qPointsHint">Base: 1000 pts</span></div>
+                <div class="tag" id="qThemeTag">Tema</div>
+              </div>
+            </div>
+
+            <div class="media">
+              <div class="art">
+                <div class="icon" id="qIcon" aria-hidden="true">🎯</div>
+                <div class="caption" id="qCaption">
+                  Consejo: lee la pregunta, elimina opciones absurdas, responde rápido con seguridad.
+                </div>
+              </div>
+              <div class="tag" id="qBonusTag">Bonus: OFF</div>
+            </div>
+
+            <div class="progress" aria-label="Tiempo restante">
+              <div class="bar" id="timeBar"></div>
+            </div>
+
+            <div class="answers" id="answersWrap"></div>
+
+            <div class="row" style="margin-top:14px;">
+              <button id="btnNext" class="secondary" disabled>➡️ Siguiente</button>
+              <button id="btnQuit" class="danger">⛔ Salir</button>
+              <span class="feedback" id="feedback">—</span>
+            </div>
+          </div>
+
+          <!-- FINAL -->
+          <div id="screenEnd" class="screen">
+            <h2 class="title2">Fin del juego</h2>
+            <p class="sub" style="margin-bottom:10px;">
+              Jugador: <b id="endPlayer">—</b><br/>
+              Puntaje final: <b id="endScore">0</b>
+            </p>
+
+            <div class="media">
+              <div class="art">
+                <div class="icon" aria-hidden="true">🎉</div>
+                <div class="caption" id="endMsg">
+                  Excelente. Si quieres volver a intentarlo, juega otra ronda para mejorar tu puntaje.
+                </div>
+              </div>
+              <div class="tag">Ranking Top 10</div>
+            </div>
+
+            <div class="row" style="margin-top:14px;">
+              <button id="btnPlayAgain" class="primary">🔁 Jugar de nuevo</button>
+              <button id="btnResetBoard" class="secondary">🧹 Reiniciar ranking</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- DERECHA -->
+        <aside style="display:flex; flex-direction:column; gap:14px;">
+          <section class="card">
+            <p class="box-title">Ranking</p>
+            <div id="leaderboard" class="leader"></div>
+            <p class="tip">
+              Este ranking se guarda en <b>este navegador</b>. Para ranking compartido de todo el salón se necesita servidor/back-end.
+            </p>
+          </section>
+
+          <section class="card">
+            <p class="box-title">¿Qué hace que se vea “pro”?</p>
+            <div class="tip">
+              • Fondo animado y estética neón.<br/>
+              • Niveles por dificultad.<br/>
+              • Puntos por rapidez + bonus.<br/>
+              • Feedback instantáneo + confeti al acertar.
+            </div>
+          </section>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // 1) PREGUNTAS (EDITA AQUÍ)
+    // =========================
+    const QUESTIONS = [
+      {
+        theme: "Gamificación",
+        level: "Básico",
+        icon: "🎮",
+        caption: "Idea clave: gamificación no es jugar por jugar; es reforzar aprendizaje con mecánicas de juego.",
+        timeLimit: 15,
+        basePoints: 1000,
+        bonus: false,
+        text: "¿Qué busca la gamificación en un entorno educativo?",
+        options: [
+          "Sustituir el contenido por juegos",
+          "Motivar y reforzar el aprendizaje con dinámicas de juego",
+          "Eliminar evaluaciones",
+          "Evitar la participación"
+        ],
+        correctIndex: 1
+      },
+      {
+        theme: "Gamificación",
+        level: "Básico",
+        icon: "🏅",
+        caption: "Puntos, insignias y ranking son clásicos. Lo importante es cómo apoyan el objetivo del tema.",
+        timeLimit: 15,
+        basePoints: 1000,
+        bonus: false,
+        text: "¿Cuál de estos elementos es típico de la gamificación?",
+        options: ["Puntos", "Ranking", "Insignias", "Todas las anteriores"],
+        correctIndex: 3
+      },
+      {
+        theme: "Diseño",
+        level: "Aplicación",
+        icon: "⚙️",
+        caption: "Si solo das puntos sin sentido, la motivación dura poco. El diseño didáctico manda.",
+        timeLimit: 20,
+        basePoints: 1400,
+        bonus: true,
+        text: "¿Qué riesgo aparece si solo se usan puntos sin buen diseño didáctico?",
+        options: [
+          "Que la motivación caiga cuando no hay premios",
+          "Que el aprendizaje sea profundo automáticamente",
+          "Que todo se memorice para siempre",
+          "Que no exista retroalimentación"
+        ],
+        correctIndex: 0
+      },
+      {
+        theme: "Evaluación",
+        level: "Análisis",
+        icon: "🧠",
+        caption: "La retroalimentación explica el porqué, no solo marca correcto/incorrecto.",
+        timeLimit: 25,
+        basePoints: 1800,
+        bonus: true,
+        text: "¿Qué mejora más una trivia para reforzar aprendizaje, además del puntaje?",
+        options: [
+          "Retroalimentación breve del porqué es correcta",
+          "Solo música de fondo",
+          "Cambiar el color de botones",
+          "Más tiempo y sin revisión"
+        ],
+        correctIndex: 0
+      }
+    ];
+
+    // =========================
+    // 2) LÓGICA DEL JUEGO
+    // =========================
+    const $ = (s) => document.querySelector(s);
+
+    const uiPlayer = $("#uiPlayer");
+    const uiScore  = $("#uiScore");
+    const uiTime   = $("#uiTime");
+
+    const screenStart = $("#screenStart");
+    const screenGame  = $("#screenGame");
+    const screenEnd   = $("#screenEnd");
+
+    const nameInput = $("#nameInput");
+    const btnStart  = $("#btnStart");
+    const btnDemo   = $("#btnDemo");
+
+    const qText = $("#qText");
+    const qIndex = $("#qIndex");
+    const qTotal = $("#qTotal");
+    const qLevel = $("#qLevel");
+    const qPointsHint = $("#qPointsHint");
+    const qThemeTag = $("#qThemeTag");
+    const qIcon = $("#qIcon");
+    const qCaption = $("#qCaption");
+    const qBonusTag = $("#qBonusTag");
+
+    const timeBar = $("#timeBar");
+    const answersWrap = $("#answersWrap");
+    const btnNext = $("#btnNext");
+    const btnQuit = $("#btnQuit");
+    const feedback = $("#feedback");
+
+    const endPlayer = $("#endPlayer");
+    const endScore = $("#endScore");
+    const endMsg = $("#endMsg");
+    const btnPlayAgain = $("#btnPlayAgain");
+    const btnResetBoard = $("#btnResetBoard");
+
+    const leaderboardEl = $("#leaderboard");
+    const soundToggle = $("#soundToggle");
+
+    const STORAGE_KEY = "trivia_leaderboard_visual_v1";
+
+    let state = {
+      player: "",
+      score: 0,
+      order: [],
+      current: 0,
+      timer: null,
+      timeLeft: 0,
+      answered: false
+    };
+
+    // Sonidos cortos (WebAudio)
+    const AudioFX = (() => {
+      const ctx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+      function beep({freq=440, dur=0.08, type="sine", gain=0.06}={}){
+        if(!ctx || !soundToggle.checked) return;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.value = gain;
+        o.connect(g); g.connect(ctx.destination);
+        o.start();
+        o.stop(ctx.currentTime + dur);
+      }
+
+      return {
+        ok(){ beep({freq:740, dur:0.09, type:"triangle", gain:0.08}); beep({freq:980, dur:0.07, type:"triangle", gain:0.06}); },
+        bad(){ beep({freq:220, dur:0.10, type:"sawtooth", gain:0.06}); },
+        tick(){ beep({freq:520, dur:0.03, type:"sine", gain:0.03}); }
+      };
+    })();
+
+    function showScreen(which){
+      [screenStart, screenGame, screenEnd].forEach(s => s.classList.remove("active"));
+      which.classList.add("active");
+    }
+
+    function shuffle(a){
+      const arr = a.slice();
+      for(let i=arr.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [arr[i],arr[j]] = [arr[j],arr[i]];
+      }
+      return arr;
+    }
+
+    function loadLeaderboard(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      }catch{ return []; }
+    }
+    function saveLeaderboard(list){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    function renderLeaderboard(){
+      const list = loadLeaderboard().sort((a,b)=>b.score-a.score).slice(0,10);
+      if(list.length===0){
+        leaderboardEl.innerHTML = `
+          <div class="lb">
+            <span class="tip">Aún no hay puntajes. Juega una ronda.</span>
+            <span class="tag">Top 10</span>
+          </div>`;
+        return;
+      }
+      leaderboardEl.innerHTML = list.map((it,idx)=>`
+        <div class="lb">
+          <span><b>#${idx+1}</b> ${escapeHtml(it.player)}</span>
+          <span class="tag">${it.score} pts</span>
+        </div>
+      `).join("");
+    }
+
+    function stopTimer(){
+      if(state.timer){
+        clearInterval(state.timer);
+        state.timer=null;
+      }
+    }
+
+    function currentQuestion(){
+      const idx = state.order[state.current];
+      return QUESTIONS[idx];
+    }
+
+    function updateTimeBar(){
+      const q = currentQuestion();
+      const pct = Math.max(0, Math.min(100, (state.timeLeft / q.timeLimit) * 100));
+      timeBar.style.width = pct + "%";
+
+      // tick en los últimos 5s
+      if(state.timeLeft <= 5 && state.timeLeft > 0){
+        AudioFX.tick();
+      }
+    }
+
+    function startTimer(seconds){
+      stopTimer();
+      state.timeLeft = seconds;
+      uiTime.textContent = `${state.timeLeft}s`;
+      updateTimeBar();
+
+      state.timer = setInterval(()=>{
+        state.timeLeft -= 1;
+        uiTime.textContent = `${Math.max(state.timeLeft,0)}s`;
+        updateTimeBar();
+
+        if(state.timeLeft <= 0){
+          stopTimer();
+          lockAnswers(null);
+          feedback.textContent = "⏳ Tiempo agotado. Sin puntos en esta pregunta.";
+          btnNext.disabled = false;
+        }
+      },1000);
+    }
+
+    function renderQuestion(){
+      state.answered = false;
+      btnNext.disabled = true;
+      answersWrap.innerHTML = "";
+
+      const q = currentQuestion();
+
+      qText.textContent = q.text;
+      qIndex.textContent = String(state.current + 1);
+      qTotal.textContent = String(QUESTIONS.length);
+      qLevel.textContent = q.level;
+
+      qPointsHint.textContent = `Base: ${q.basePoints} pts · Tiempo: ${q.timeLimit}s`;
+      qThemeTag.textContent = q.theme || "Tema";
+      qIcon.textContent = q.icon || "🎯";
+      qCaption.textContent = q.caption || "Responde con atención.";
+      qBonusTag.textContent = q.bonus ? "Bonus: ON" : "Bonus: OFF";
+
+      qBonusTag.style.borderColor = q.bonus ? "rgba(255,230,109,.35)" : "rgba(255,255,255,.14)";
+      qBonusTag.style.background  = q.bonus ? "rgba(255,230,109,.10)" : "rgba(0,0,0,.12)";
+
+      q.options.forEach((opt, i)=>{
+        const b = document.createElement("button");
+        b.className = "ans";
+        b.type = "button";
+        b.textContent = opt;
+        b.addEventListener("click", ()=> handleAnswer(i));
+        answersWrap.appendChild(b);
+      });
+
+      feedback.textContent = "✅ Correcto suma puntos. ⏱️ Más rápido = más puntaje.";
+      startTimer(q.timeLimit);
+    }
+
+    function lockAnswers(selectedIndex){
+      const q = currentQuestion();
+      const buttons = [...answersWrap.querySelectorAll(".ans")];
+
+      buttons.forEach((b,i)=>{
+        b.disabled = true;
+        if(i === q.correctIndex) b.classList.add("correct");
+        if(selectedIndex !== null && i === selectedIndex && i !== q.correctIndex) b.classList.add("wrong");
+      });
+    }
+
+    function handleAnswer(selectedIndex){
+      if(state.answered) return;
+      state.answered = true;
+
+      stopTimer();
+
+      const q = currentQuestion();
+      const isCorrect = selectedIndex === q.correctIndex;
+
+      let earned = 0;
+      if(isCorrect){
+        const ratio = Math.max(0.2, state.timeLeft / q.timeLimit);
+        earned = Math.round(q.basePoints * ratio);
+
+        // bonus extra si está marcado
+        if(q.bonus) earned += 250;
+
+        state.score += earned;
+        uiScore.textContent = String(state.score);
+        feedback.textContent = `🎯 Correcto. +${earned} puntos.`;
+
+        AudioFX.ok();
+        confettiBurst();
+      }else{
+        feedback.textContent = "❌ Incorrecto. 0 puntos.";
+        AudioFX.bad();
+      }
+
+      lockAnswers(selectedIndex);
+      btnNext.disabled = false;
+    }
+
+    function nextQuestion(){
+      state.current += 1;
+      if(state.current >= QUESTIONS.length){
+        endGame();
+      }else{
+        renderQuestion();
+      }
+    }
+
+    function startGame(name){
+      state.player = name.trim();
+      state.score = 0;
+      state.current = 0;
+      state.order = shuffle([...Array(QUESTIONS.length).keys()]);
+
+      uiPlayer.textContent = state.player;
+      uiScore.textContent = "0";
+      uiTime.textContent  = "—";
+
+      showScreen(screenGame);
+      renderQuestion();
+    }
+
+    function endGame(){
+      stopTimer();
+      showScreen(screenEnd);
+
+      endPlayer.textContent = state.player;
+      endScore.textContent = String(state.score);
+
+      let msg = "Buen trabajo.";
+      if(state.score >= 4500) msg = "🔥 Excelente. Nivel pro.";
+      else if(state.score >= 3000) msg = "✨ Muy bien. Te faltó poquito para top.";
+      else msg = "💡 Puedes mejorar en otra ronda.";
+
+      endMsg.textContent = msg;
+
+      const list = loadLeaderboard();
+      list.push({ player: state.player, score: state.score, date: new Date().toISOString() });
+      saveLeaderboard(list);
+      renderLeaderboard();
+
+      uiTime.textContent = "—";
+    }
+
+    function quitGame(){
+      stopTimer();
+      showScreen(screenStart);
+      uiPlayer.textContent = "—";
+      uiScore.textContent = "0";
+      uiTime.textContent = "—";
+      nameInput.value = "";
+    }
+
+    // =========================
+    // 3) CONFETI (CANVAS)
+    // =========================
+    const confettiCanvas = document.getElementById("confetti");
+    const cctx = confettiCanvas.getContext("2d");
+    let confettiParticles = [];
+    function resizeConfetti(){
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeConfetti);
+    resizeConfetti();
+
+    function confettiBurst(){
+      const count = 120;
+      const originX = window.innerWidth * (0.35 + Math.random()*0.3);
+      const originY = window.innerHeight * 0.22;
+
+      const colors = ["#ff4fd8","#2de2e6","#a7ff83","#ffe66d","#ff9f1c","#ff3b5c"];
+      for(let i=0;i<count;i++){
+        confettiParticles.push({
+          x: originX,
+          y: originY,
+          vx: (Math.random()*6 - 3) * 1.4,
+          vy: (Math.random()*-7 - 3) * 1.4,
+          g: 0.18 + Math.random()*0.12,
+          r: 3 + Math.random()*4,
+          rot: Math.random()*Math.PI,
+          vr: (Math.random()*0.2 - 0.1),
+          color: colors[Math.floor(Math.random()*colors.length)],
+          life: 70 + Math.floor(Math.random()*30)
+        });
+      }
+      animateConfetti();
+    }
+
+    let confettiRunning = false;
+    function animateConfetti(){
+      if(confettiRunning) return;
+      confettiRunning = true;
+
+      function step(){
+        cctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+
+        confettiParticles = confettiParticles.filter(p=> p.life > 0);
+        for(const p of confettiParticles){
+          p.life -= 1;
+          p.vy += p.g;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vr;
+
+          cctx.save();
+          cctx.translate(p.x, p.y);
+          cctx.rotate(p.rot);
+          cctx.fillStyle = p.color;
+          cctx.globalAlpha = Math.max(0, p.life/90);
+          cctx.fillRect(-p.r, -p.r/2, p.r*2, p.r);
+          cctx.restore();
+        }
+
+        if(confettiParticles.length > 0){
+          requestAnimationFrame(step);
+        }else{
+          confettiRunning = false;
+          cctx.clearRect(0,0,confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    // =========================
+    // 4) EVENTOS
+    // =========================
+    btnStart.addEventListener("click", ()=>{
+      const n = nameInput.value.trim();
+      if(!n){
+        nameInput.focus();
+        nameInput.placeholder = "Escribe tu nombre para iniciar";
+        return;
+      }
+      startGame(n);
+    });
+
+    btnDemo.addEventListener("click", ()=>{
+      nameInput.value = "Participante";
+      startGame("Participante");
+    });
+
+    btnNext.addEventListener("click", nextQuestion);
+    btnQuit.addEventListener("click", quitGame);
+
+    btnPlayAgain.addEventListener("click", ()=>{
+      showScreen(screenStart);
+      nameInput.value = state.player || "";
+      uiPlayer.textContent = "—";
+      uiScore.textContent = "0";
+      uiTime.textContent = "—";
+    });
+
+    btnResetBoard.addEventListener("click", ()=>{
+      localStorage.removeItem(STORAGE_KEY);
+      renderLeaderboard();
+    });
+
+    // Enter para iniciar
+    nameInput.addEventListener("keydown", (e)=>{
+      if(e.key === "Enter"){
+        btnStart.click();
+      }
+    });
+
+    // Inicial
+    renderLeaderboard();
+  </script>
+</body>
+</html>
